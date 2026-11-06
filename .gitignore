@@ -1,0 +1,3 @@
+# Local version snapshots (versions are tracked with git tags and GitHub Releases instead)
+!release/
+__pycache__/
