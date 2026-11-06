@@ -1,5 +1,5 @@
 """
-Prompt Comment Inserter - sd-webui extension (v1)
+Prompt Comment Inserter - sd-webui extension (v2)
 https://github.com/Guyanonymous-x/Guyanonymous-sd-webui-and-Forge-Neo-Metadata-Prompt-Comment-Inserter
 
 Companion to the Prompt Comment Tagger web app:
@@ -25,6 +25,7 @@ import gradio as gr
 from modules import script_callbacks, scripts, shared
 
 EXT_NAME = "Prompt Comment Inserter"
+VERSION = "v2"
 SECTION = ("prompt_comment_inserter", EXT_NAME)
 POSITIONS = ["End of prompt", "Start of prompt"]
 ATTR = "_prompt_comment_inserter"  # (block, position) stored on the processing object
@@ -81,20 +82,32 @@ def add_comment(text: str, block: str, position: str) -> str:
 
 def on_ui_settings():
     shared.opts.add_option("pci_enabled_default", shared.OptionInfo(
-        False, "Enable by default", section=SECTION))
+        False, "Always on: add the default comment to every image, even when the section on txt2img / img2img is closed",
+        section=SECTION))
     shared.opts.add_option("pci_comment_default", shared.OptionInfo(
-        "", "Default comment text (each line becomes its own # comment)", gr.Textbox, {"lines": 3}, section=SECTION))
+        "", "Default comment text (each line becomes its own # comment; used when the comment box is empty)",
+        gr.Textbox, {"lines": 3}, section=SECTION))
     shared.opts.add_option("pci_position_default", shared.OptionInfo(
-        POSITIONS[0], "Default position", gr.Radio, {"choices": POSITIONS}, section=SECTION))
+        POSITIONS[0], "Position used by Always on", gr.Radio, {"choices": POSITIONS}, section=SECTION))
     shared.opts.add_option("pci_include_grids", shared.OptionInfo(
         True, "Also add the comment to grid images", section=SECTION))
+    shared.opts.add_option("pci_log", shared.OptionInfo(
+        True, "Print a short status line to the console for each generation", section=SECTION))
 
 
 script_callbacks.on_ui_settings(on_ui_settings)
 
 
 def _opt(name, default):
-    return getattr(shared.opts, name, default)
+    try:
+        return getattr(shared.opts, name, default)
+    except Exception:
+        return default
+
+
+def _log(msg):
+    if _opt("pci_log", True):
+        print(f"[{EXT_NAME}] {msg}", flush=True)
 
 
 # ---------------------------------------------------------------------------
@@ -151,8 +164,23 @@ class PromptCommentInserter(scripts.Script):
         return comment, position
 
     def process(self, p, enabled=False, comment="", position=POSITIONS[0], *args):
-        block = comment_block(comment) if enabled else ""
+        always_on = bool(_opt("pci_enabled_default", False))
+        text = comment if isinstance(comment, str) and comment.strip() else _opt("pci_comment_default", "")
+        if not enabled and always_on:
+            position = _opt("pci_position_default", POSITIONS[0])
+        if position not in POSITIONS:
+            position = POSITIONS[0]
+        block = comment_block(text) if (enabled or always_on) else ""
         setattr(p, ATTR, (block, position) if block else None)
+        setattr(p, ATTR + "_saved", 0)
+
+        if block:
+            n = block.count("\n") + 1
+            _log(f"on: adding {n} comment line{'s' if n > 1 else ''} at the {position.split()[0].lower()} of the prompt")
+        elif enabled or always_on:
+            _log("on, but the comment is empty: type a comment in the section, or set a default comment in Settings")
+        else:
+            _log("off for this generation (open the Prompt Comment Inserter section, or turn on Always on in Settings)")
 
     def postprocess(self, p, processed, enabled=False, comment="", position=POSITIONS[0], *args):
         """Update what the UI shows and what gallery downloads / the Save button use."""
@@ -179,6 +207,8 @@ class PromptCommentInserter(scripts.Script):
             if isinstance(info, dict) and isinstance(info.get("parameters"), str):
                 info["parameters"] = add_comment(info["parameters"], block, position)
 
+        _log(f"done: comment written to {getattr(p, ATTR + '_saved', 0)} saved file(s) and {len(processed.infotexts or [])} gallery image(s)")
+
 
 # ---------------------------------------------------------------------------
 # Saving to disk (auto-save during generation, and the Save button)
@@ -200,6 +230,10 @@ def on_before_image_saved(params):
     if not _opt("pci_include_grids", True) and _is_grid(params):
         return
     pnginfo["parameters"] = add_comment(info, block, position)
+    try:
+        setattr(p, ATTR + "_saved", getattr(p, ATTR + "_saved", 0) + 1)
+    except Exception:
+        pass
 
 
 def _is_grid(params):
@@ -208,3 +242,4 @@ def _is_grid(params):
 
 
 script_callbacks.on_before_image_saved(on_before_image_saved)
+print(f"[{EXT_NAME}] {VERSION} loaded", flush=True)

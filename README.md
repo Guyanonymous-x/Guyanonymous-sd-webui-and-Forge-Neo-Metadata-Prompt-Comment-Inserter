@@ -42,7 +42,9 @@ Negative prompt: blurry, lowres
 Steps: 20, Sampler: Euler a, CFG scale: 7, Seed: 123
 ```
 
-To have it on all the time with your usual comment, go to **Settings → Prompt Comment Inserter**, set **Enable by default** and your **Default comment text**, then apply and reload the UI.
+To have it on all the time, go to **Settings → Prompt Comment Inserter**, tick **Always on** and fill in your **Default comment text**, then click **Apply settings**. It then adds that comment to every image, even when the section on txt2img / img2img is closed.
+
+The console shows one line per generation saying whether the comment was added and to how many files, so you can check it's working. You can turn this off in the same Settings page.
 
 ## Where the comment ends up
 
