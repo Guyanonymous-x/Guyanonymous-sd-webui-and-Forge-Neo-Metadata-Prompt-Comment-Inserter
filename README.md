@@ -63,3 +63,7 @@ The console shows one line per generation saying whether the comment was added a
 ## Tag existing images
 
 To add comments to images you've already made, use the companion web app, [Prompt Comment Tagger](https://github.com/Guyanonymous-x/Guyanonymous_MetaData_Prompt_Comment_Inserter).
+
+## License
+
+Free for non-commercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). The images you generate with it, and the comments it adds, are yours, including for commercial use. For any other commercial use of the software, open an issue titled "Commercial license request" to ask for permission.
